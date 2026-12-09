@@ -5,6 +5,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/wms}
     username: ${DB_USER:wms}
     password: ${DB_PASSWORD:wms}
+    hikari:
+      # 「今日」や伝票番号の日付を日本時間で扱う（DB サーバーが UTC でもずれない）
+      connection-init-sql: SET TIME ZONE '${APP_TIME_ZONE:Asia/Tokyo}'
   flyway:
     enabled: true
     # デモデータ (db/demo) は環境変数 DEMO_DATA_LOCATION を空にすると読み込まない

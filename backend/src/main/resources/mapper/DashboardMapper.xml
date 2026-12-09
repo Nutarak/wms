@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.wms.dashboard.DashboardMapper">
+
+  <!-- 商品ごとの在庫数・引当可能数の合計（在庫がない商品は 0） -->
+  <sql id="itemStock">
+    SELECT i.id AS item_id, i.code AS item_code, i.name AS item_name, i.unit, i.safety_stock,
+           COALESCE(SUM(inv.quantity), 0)::int                     AS quantity,
+           COALESCE(SUM(inv.quantity - inv.allocated_qty), 0)::int AS available_qty
+    FROM items i
+    LEFT JOIN inventory inv ON inv.item_id = i.id
+    WHERE i.active AND i.safety_stock > 0
+    GROUP BY i.id
+  </sql>
+
+  <!-- current_date / now() は接続時に設定した日本時間で計算される -->
+  <select id="counts" resultType="com.example.wms.dashboard.DashboardModels$Counts">
+    SELECT
+      (SELECT COUNT(*) FROM inbound_orders  WHERE status = 'PLANNED' AND scheduled_date = current_date)                 AS inbound_due_today,
+      (SELECT COUNT(*) FROM inbound_orders  WHERE status = 'PLANNED' AND scheduled_date &lt; current_date)                AS inbound_overdue,
+      (SELECT COUNT(*) FROM inbound_orders  WHERE status = 'COMPLETED' AND received_at::date = current_date)             AS inbound_received_today,
+      (SELECT COUNT(*) FROM outbound_orders WHERE status IN ('ORDERED', 'ALLOCATED') AND scheduled_date = current_date)  AS outbound_due_today,
+      (SELECT COUNT(*) FROM outbound_orders WHERE status IN ('ORDERED', 'ALLOCATED') AND scheduled_date &lt; current_date) AS outbound_overdue,
+      (SELECT COUNT(*) FROM outbound_orders WHERE status = 'ORDERED')                                                    AS outbound_unallocated,
+      (SELECT COUNT(*) FROM outbound_orders WHERE status = 'ALLOCATED')                                                  AS outbound_allocated,
+      (SELECT COUNT(*) FROM outbound_orders WHERE status = 'SHIPPED' AND shipped_at::date = current_date)                AS outbound_shipped_today,
+      (SELECT COUNT(*) FROM (<include refid="itemStock"/>) s WHERE s.available_qty &lt; s.safety_stock)                  AS low_stock_count,
+      current_date AS today
+  </select>
+
+  <select id="activeStocktakes" resultType="com.example.wms.dashboard.DashboardModels$ActiveStocktake">
+    SELECT id, stocktake_no, zone FROM stocktakes WHERE status = 'IN_PROGRESS' ORDER BY id
+  </select>
+
+  <!-- 不足率（引当可能数 ÷ 安全在庫数）が低い順 -->
+  <select id="lowStock" resultType="com.example.wms.dashboard.DashboardModels$LowStock">
+    SELECT * FROM (<include refid="itemStock"/>) s
+    WHERE s.available_qty &lt; s.safety_stock
+    ORDER BY s.available_qty::numeric / s.safety_stock, s.item_code
+    LIMIT #{limit}
+  </select>
+
+  <!-- 直近 N 日（今日を含む）の日ごとの入庫数・出庫数。動きのない日も 0 で返す -->
+  <select id="movements" resultType="com.example.wms.dashboard.DashboardModels$DailyMovement">
+    SELECT d::date AS date,
+           COALESCE(SUM(t.quantity_change) FILTER (WHERE t.tx_type = 'INBOUND'), 0)::int   AS inbound_qty,
+           COALESCE(-SUM(t.quantity_change) FILTER (WHERE t.tx_type = 'OUTBOUND'), 0)::int AS outbound_qty
+    FROM generate_series(current_date - (#{days} - 1), current_date, interval '1 day') AS d
+    LEFT JOIN inventory_transactions t ON t.created_at::date = d::date
+    GROUP BY d
+    ORDER BY d
+  </select>
+</mapper>
