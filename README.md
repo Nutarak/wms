@@ -32,6 +32,51 @@
 | テスト | JUnit 5 / MockMvc / Testcontainers（本物の PostgreSQL で結合テスト） |
 | インフラ | Docker Compose / nginx |
 
+## システム構成
+
+```mermaid
+flowchart LR
+    subgraph browser["ブラウザ"]
+        UI["React + TypeScript<br/>Ant Design"]
+    end
+    subgraph app["Spring Boot"]
+        direction LR
+        SEC["Spring Security<br/>JWT の検証・権限"] --> CTL["Controller<br/>入力チェック"]
+        CTL --> SVC["Service<br/>業務ロジック<br/>トランザクション"]
+        SVC --> MAP["MyBatis Mapper<br/>SQL は<br/>XML に記述"]
+    end
+    DB[("PostgreSQL 16<br/>Flyway で<br/>テーブル管理")]
+    UI -- "REST API（JSON）<br/>Bearer トークン" --> SEC
+    MAP --> DB
+```
+
+- ローカル（Docker Compose）：nginx が画面を配信し、`/api/` を Spring Boot に転送する。
+- 公開デモ（Render + Neon）：画面を Spring Boot から配信する 1 つのコンテナにまとめ、DB は Neon の PostgreSQL を使う。
+
+## 業務の流れと在庫
+
+```mermaid
+flowchart LR
+    subgraph stocktake["棚卸"]
+        S1["棚卸中<br/>IN_PROGRESS<br/>（対象エリアの<br/>入庫・引当・出荷を停止）"] -- "実数入力・確定" --> S2["確定<br/>COMPLETED"]
+    end
+    subgraph outbound["出荷"]
+        O1["出荷指示<br/>ORDERED"] -- "引当<br/>（在庫の引当済数 +）" --> O2["引当済<br/>ALLOCATED"]
+        O2 -- "ピッキング・出荷確定" --> O3["出荷済<br/>SHIPPED"]
+    end
+    subgraph inbound["入荷"]
+        I1["入荷予定<br/>PLANNED"] -- "入荷実績登録" --> I2["入荷完了<br/>COMPLETED"]
+    end
+    INV[("在庫<br/>数量・引当済数")]
+    I2 -- "数量 +" --> INV
+    O3 -- "数量 −、引当済数 −" --> INV
+    S2 -- "数量を実数に調整" --> INV
+```
+
+- 引当可能数 ＝ 数量 − 引当済数。引当済の在庫は他の出荷指示に使えない。
+- 数量が変わるたびに在庫履歴（入荷・出荷・棚卸調整）を記録する。
+- 入荷予定・出荷指示は確定前なら取消できる（引当済の場合は引当を解除する）。
+
 ## 機能
 
 - [x] ログイン・権限（管理者／作業者）
