@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.wms.master.partner.PartnerMapper">
+
+  <sql id="columns">id, code, name, partner_type, phone, address, active, version, updated_at</sql>
+
+  <sql id="searchWhere">
+    <where>
+      <if test="keyword != null">
+        (code ILIKE '%' || #{keyword} || '%' OR name ILIKE '%' || #{keyword} || '%')
+      </if>
+      <if test="partnerType != null">
+        AND partner_type = #{partnerType}
+      </if>
+      <if test="active != null">
+        AND active = #{active}
+      </if>
+    </where>
+  </sql>
+
+  <select id="search" resultType="com.example.wms.master.partner.Partner">
+    SELECT <include refid="columns"/>
+    FROM partners
+    <include refid="searchWhere"/>
+    ORDER BY code
+    LIMIT #{page.size} OFFSET #{page.offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT COUNT(*) FROM partners
+    <include refid="searchWhere"/>
+  </select>
+
+  <select id="findById" resultType="com.example.wms.master.partner.Partner">
+    SELECT <include refid="columns"/> FROM partners WHERE id = #{id}
+  </select>
+
+  <select id="existsByCode" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM partners WHERE code = #{code})
+  </select>
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="out.id" keyColumn="id">
+    INSERT INTO partners (code, name, partner_type, phone, address)
+    VALUES (#{req.code}, #{req.name}, #{req.partnerType}, NULLIF(#{req.phone}, ''), NULLIF(#{req.address}, ''))
+  </insert>
+
+  <update id="update">
+    UPDATE partners SET
+      name       = #{req.name},
+      phone      = NULLIF(#{req.phone}, ''),
+      address    = NULLIF(#{req.address}, ''),
+      active     = #{req.active},
+      version    = version + 1,
+      updated_at = now()
+    WHERE id = #{id} AND version = #{req.version}
+  </update>
+</mapper>

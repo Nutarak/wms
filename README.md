@@ -15,12 +15,20 @@
 ## 機能
 
 - [x] ログイン・権限（管理者／作業者）
-- [ ] マスタ管理（商品・ロケーション・取引先）
+- [x] マスタ管理（商品・ロケーション・取引先）：検索・ページング・登録・編集・無効化
 - [ ] 入荷管理（入荷予定 → 検品 → 入庫）
 - [ ] 出荷管理（出荷指示 → ピッキング → 出庫）
 - [ ] 在庫照会・在庫履歴
 - [ ] 棚卸
 - [ ] ダッシュボード
+
+## 設計のポイント
+
+- **楽観的ロック**：マスタに `version` 列を持ち、更新時に `WHERE version = ?` で照合する。他のユーザーが先に更新していた場合は 409 を返し、上書きを防ぐ。
+- **論理削除**：マスタは入荷・出荷データから参照されるため物理削除せず、「無効」にする。コード（商品コード・棚番など）は登録後に変更できない。
+- **権限**：参照は全ユーザー、マスタの登録・更新は管理者のみ（`@PreAuthorize`）。画面側でも管理者以外にはボタンを表示しない。
+- **エラー形式の統一**：API のエラーは RFC 9457（Problem Details）形式。入力エラーは項目ごとのメッセージを返し、画面の該当項目の下に表示する。
+- **MyBatis の動的 SQL**：検索条件は XML マッパーの `<where>` / `<if>` で組み立てる。
 
 ## 起動方法
 
@@ -37,6 +45,8 @@ docker compose up -d --build
 |---|---|---|
 | admin | admin123 | 管理者 |
 | operator | operator123 | 作業者 |
+
+デモデータ（商品 8 件・ロケーション 8 件・取引先 5 件）が自動で登録されます。
 
 ## ローカル開発
 
@@ -60,12 +70,17 @@ backend/    Spring Boot（API）
   src/main/java/com/example/wms/
     auth/     ログイン・JWT 発行
     user/     ユーザー
+    master/   マスタ（item 商品 / location ロケーション / partner 取引先）
     config/   セキュリティ設定
     common/   共通（エラー処理）
-  src/main/resources/db/migration/  Flyway の SQL
+  src/main/resources/
+    db/migration/  Flyway の SQL（テーブル定義）
+    db/demo/       デモデータ
+    mapper/        MyBatis の SQL（XML）
 frontend/   React（画面）
   src/api/      API クライアント
   src/auth/     ログイン状態の管理
+  src/components/ 共通部品（マスタ一覧・登録画面）
   src/layouts/  共通レイアウト（メニュー）
   src/pages/    各画面
 docker-compose.yml

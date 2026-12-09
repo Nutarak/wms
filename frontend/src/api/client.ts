@@ -6,13 +6,15 @@ export const tokenStore = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 }
 
-/** API エラー。サーバーの Problem Details (title / detail) を持つ。 */
+/** API エラー。サーバーの Problem Details（detail と項目ごとの errors）を持つ。 */
 export class ApiError extends Error {
   readonly status: number
+  readonly fieldErrors: Record<string, string>
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, fieldErrors: Record<string, string> = {}) {
     super(message)
     this.status = status
+    this.fieldErrors = fieldErrors
   }
 }
 
@@ -20,6 +22,18 @@ export class ApiError extends Error {
 let onUnauthorized: () => void = () => {}
 export const setUnauthorizedHandler = (handler: () => void) => {
   onUnauthorized = handler
+}
+
+type Query = Record<string, string | number | boolean | undefined | null>
+
+/** クエリ文字列を作る。undefined / null / 空文字の項目は付けない。 */
+export function toQuery(params: Query): string {
+  const qs = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== '') qs.set(k, String(v))
+  }
+  const s = qs.toString()
+  return s ? `?${s}` : ''
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -39,7 +53,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (res.status === 401 && token) {
       onUnauthorized()
     }
-    throw new ApiError(res.status, problem?.detail ?? problem?.title ?? `エラーが発生しました (${res.status})`)
+    throw new ApiError(
+      res.status,
+      problem?.detail ?? problem?.title ?? `エラーが発生しました (${res.status})`,
+      problem?.errors ?? {},
+    )
   }
   if (res.status === 204) {
     return undefined as T

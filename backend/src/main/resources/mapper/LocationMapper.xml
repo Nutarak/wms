@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.wms.master.location.LocationMapper">
+
+  <sql id="columns">id, code, zone, description, active, version, updated_at</sql>
+
+  <sql id="searchWhere">
+    <where>
+      <if test="keyword != null">
+        (code ILIKE '%' || #{keyword} || '%' OR description ILIKE '%' || #{keyword} || '%')
+      </if>
+      <if test="zone != null">
+        AND zone = #{zone}
+      </if>
+      <if test="active != null">
+        AND active = #{active}
+      </if>
+    </where>
+  </sql>
+
+  <select id="search" resultType="com.example.wms.master.location.Location">
+    SELECT <include refid="columns"/>
+    FROM locations
+    <include refid="searchWhere"/>
+    ORDER BY code
+    LIMIT #{page.size} OFFSET #{page.offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT COUNT(*) FROM locations
+    <include refid="searchWhere"/>
+  </select>
+
+  <select id="findZones" resultType="string">
+    SELECT DISTINCT zone FROM locations ORDER BY zone
+  </select>
+
+  <select id="findById" resultType="com.example.wms.master.location.Location">
+    SELECT <include refid="columns"/> FROM locations WHERE id = #{id}
+  </select>
+
+  <select id="existsByCode" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM locations WHERE code = #{code})
+  </select>
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="out.id" keyColumn="id">
+    INSERT INTO locations (code, zone, description)
+    VALUES (#{req.code}, #{req.zone}, NULLIF(#{req.description}, ''))
+  </insert>
+
+  <update id="update">
+    UPDATE locations SET
+      zone        = #{req.zone},
+      description = NULLIF(#{req.description}, ''),
+      active      = #{req.active},
+      version     = version + 1,
+      updated_at  = now()
+    WHERE id = #{id} AND version = #{req.version}
+  </update>
+</mapper>

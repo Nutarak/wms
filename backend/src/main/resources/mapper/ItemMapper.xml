@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.wms.master.item.ItemMapper">
+
+  <sql id="columns">id, code, name, jan_code, unit, safety_stock, active, version, updated_at</sql>
+
+  <!-- 検索条件：キーワード（コード・商品名の部分一致、JAN の完全一致）と有効／無効 -->
+  <sql id="searchWhere">
+    <where>
+      <if test="keyword != null">
+        (code ILIKE '%' || #{keyword} || '%'
+         OR name ILIKE '%' || #{keyword} || '%'
+         OR jan_code = #{keyword})
+      </if>
+      <if test="active != null">
+        AND active = #{active}
+      </if>
+    </where>
+  </sql>
+
+  <select id="search" resultType="com.example.wms.master.item.Item">
+    SELECT <include refid="columns"/>
+    FROM items
+    <include refid="searchWhere"/>
+    ORDER BY code
+    LIMIT #{page.size} OFFSET #{page.offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT COUNT(*) FROM items
+    <include refid="searchWhere"/>
+  </select>
+
+  <select id="findById" resultType="com.example.wms.master.item.Item">
+    SELECT <include refid="columns"/> FROM items WHERE id = #{id}
+  </select>
+
+  <select id="existsByCode" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM items WHERE code = #{code})
+  </select>
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="out.id" keyColumn="id">
+    INSERT INTO items (code, name, jan_code, unit, safety_stock)
+    VALUES (#{req.code}, #{req.name}, NULLIF(#{req.janCode}, ''), #{req.unit}, #{req.safetyStock})
+  </insert>
+
+  <!-- 楽観的ロック：画面で読み込んだ時の version と一致する場合だけ更新する -->
+  <update id="update">
+    UPDATE items SET
+      name         = #{req.name},
+      jan_code     = NULLIF(#{req.janCode}, ''),
+      unit         = #{req.unit},
+      safety_stock = #{req.safetyStock},
+      active       = #{req.active},
+      version      = version + 1,
+      updated_at   = now()
+    WHERE id = #{id} AND version = #{req.version}
+  </update>
+</mapper>
