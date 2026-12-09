@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: wms
+      POSTGRES_USER: wms
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-wms}
+    ports:
+      - "5433:5432" # ホストの 5432 はローカルの PostgreSQL が使っているため 5433
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wms -d wms"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/wms
+      DB_USER: wms
+      DB_PASSWORD: ${DB_PASSWORD:-wms}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET を .env に設定してください（.env.example 参照）}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8000:80"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:
