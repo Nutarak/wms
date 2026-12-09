@@ -31,6 +31,11 @@ public class GlobalExceptionHandler {
 		return problem(HttpStatus.NOT_FOUND, "データなし", e.getMessage());
 	}
 
+	@ExceptionHandler(BadRequestException.class)
+	ProblemDetail handleBadRequest(BadRequestException e) {
+		return problem(HttpStatus.BAD_REQUEST, "入力エラー", e.getMessage());
+	}
+
 	@ExceptionHandler(ConflictException.class)
 	ProblemDetail handleConflict(ConflictException e) {
 		return problem(HttpStatus.CONFLICT, "更新できません", e.getMessage());

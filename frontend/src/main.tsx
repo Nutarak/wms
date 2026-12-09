@@ -9,14 +9,16 @@ import AppLayout from './layouts/AppLayout'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
 import PlaceholderPage from './pages/PlaceholderPage'
+import InboundCreatePage from './pages/inbound/InboundCreatePage'
+import InboundDetailPage from './pages/inbound/InboundDetailPage'
+import InboundListPage from './pages/inbound/InboundListPage'
+import InventoryPage from './pages/inventory/InventoryPage'
 import ItemMasterPage from './pages/master/ItemMasterPage'
 import LocationMasterPage from './pages/master/LocationMasterPage'
 import PartnerMasterPage from './pages/master/PartnerMasterPage'
 
 const pages: [path: string, title: string][] = [
-  ['/inbound', '入荷管理'],
   ['/outbound', '出荷管理'],
-  ['/inventory', '在庫照会'],
   ['/stocktake', '棚卸'],
 ]
 
@@ -34,6 +36,10 @@ createRoot(document.getElementById('root')!).render(
                 {pages.map(([path, title]) => (
                   <Route key={path} path={path} element={<PlaceholderPage title={title} />} />
                 ))}
+                <Route path="/inbound" element={<InboundListPage />} />
+                <Route path="/inbound/new" element={<InboundCreatePage />} />
+                <Route path="/inbound/:id" element={<InboundDetailPage />} />
+                <Route path="/inventory" element={<InventoryPage />} />
                 <Route path="/master/items" element={<ItemMasterPage />} />
                 <Route path="/master/locations" element={<LocationMasterPage />} />
                 <Route path="/master/partners" element={<PartnerMasterPage />} />

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.wms.inventory.InventoryMapper">
+
+  <sql id="searchWhere">
+    <where>
+      inv.quantity > 0
+      <if test="keyword != null">
+        AND (i.code ILIKE '%' || #{keyword} || '%'
+             OR i.name ILIKE '%' || #{keyword} || '%'
+             OR l.code ILIKE '%' || #{keyword} || '%')
+      </if>
+      <if test="zone != null">
+        AND l.zone = #{zone}
+      </if>
+    </where>
+  </sql>
+
+  <select id="search" resultType="com.example.wms.inventory.InventoryRow">
+    SELECT i.id AS item_id, i.code AS item_code, i.name AS item_name, i.unit,
+           l.id AS location_id, l.code AS location_code, l.zone,
+           inv.quantity, inv.updated_at
+    FROM inventory inv
+    JOIN items i     ON i.id = inv.item_id
+    JOIN locations l ON l.id = inv.location_id
+    <include refid="searchWhere"/>
+    ORDER BY i.code, l.code
+    LIMIT #{page.size} OFFSET #{page.offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT COUNT(*)
+    FROM inventory inv
+    JOIN items i     ON i.id = inv.item_id
+    JOIN locations l ON l.id = inv.location_id
+    <include refid="searchWhere"/>
+  </select>
+
+  <!-- UPSERT：行があれば加算、なければ作成。RETURNING で更新後の数量を受け取る -->
+  <!-- INSERT 文だが RETURNING の結果を受け取るため select で定義する。キャッシュは必ず無効にする -->
+  <select id="addQuantity" resultType="int" flushCache="true" useCache="false">
+    INSERT INTO inventory (item_id, location_id, quantity)
+    VALUES (#{itemId}, #{locationId}, #{qty})
+    ON CONFLICT (item_id, location_id)
+    DO UPDATE SET quantity = inventory.quantity + EXCLUDED.quantity, updated_at = now()
+    RETURNING quantity
+  </select>
+
+  <insert id="insertTransaction">
+    INSERT INTO inventory_transactions
+      (item_id, location_id, tx_type, quantity_change, quantity_after, ref_no, created_by)
+    VALUES
+      (#{itemId}, #{locationId}, #{txType}, #{change}, #{after}, #{refNo}, #{createdBy})
+  </insert>
+
+  <sql id="txWhere">
+    <where>
+      <if test="keyword != null">
+        (i.code ILIKE '%' || #{keyword} || '%'
+         OR i.name ILIKE '%' || #{keyword} || '%'
+         OR t.ref_no ILIKE '%' || #{keyword} || '%')
+      </if>
+      <if test="txType != null">
+        AND t.tx_type = #{txType}
+      </if>
+    </where>
+  </sql>
+
+  <select id="searchTransactions" resultType="com.example.wms.inventory.InventoryTransaction">
+    SELECT t.id, i.code AS item_code, i.name AS item_name, l.code AS location_code,
+           t.tx_type, t.quantity_change, t.quantity_after, t.ref_no, t.created_by, t.created_at
+    FROM inventory_transactions t
+    JOIN items i     ON i.id = t.item_id
+    JOIN locations l ON l.id = t.location_id
+    <include refid="txWhere"/>
+    ORDER BY t.id DESC
+    LIMIT #{page.size} OFFSET #{page.offset}
+  </select>
+
+  <select id="countTransactions" resultType="long">
+    SELECT COUNT(*)
+    FROM inventory_transactions t
+    JOIN items i ON i.id = t.item_id
+    <include refid="txWhere"/>
+  </select>
+</mapper>

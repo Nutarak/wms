@@ -16,9 +16,9 @@
 
 - [x] ログイン・権限（管理者／作業者）
 - [x] マスタ管理（商品・ロケーション・取引先）：検索・ページング・登録・編集・無効化
-- [ ] 入荷管理（入荷予定 → 検品 → 入庫）
+- [x] 入荷管理：入荷予定登録 → 入荷実績登録（検品・入庫）→ 在庫に反映
 - [ ] 出荷管理（出荷指示 → ピッキング → 出庫）
-- [ ] 在庫照会・在庫履歴
+- [x] 在庫照会・在庫履歴
 - [ ] 棚卸
 - [ ] ダッシュボード
 
@@ -28,6 +28,9 @@
 - **論理削除**：マスタは入荷・出荷データから参照されるため物理削除せず、「無効」にする。コード（商品コード・棚番など）は登録後に変更できない。
 - **権限**：参照は全ユーザー、マスタの登録・更新は管理者のみ（`@PreAuthorize`）。画面側でも管理者以外にはボタンを表示しない。
 - **エラー形式の統一**：API のエラーは RFC 9457（Problem Details）形式。入力エラーは項目ごとのメッセージを返し、画面の該当項目の下に表示する。
+- **在庫の加算は 1 文の SQL**：`INSERT ... ON CONFLICT DO UPDATE SET quantity = quantity + ?` で行うため、同じ棚に同時に入庫しても数量がずれない。在庫を変えるときは必ず在庫履歴も残す。
+- **二重入庫の防止**：入荷確定は `UPDATE ... WHERE status = 'PLANNED'` で状態を変え、更新件数が 0 なら 409 にする。2 人が同時に確定しても在庫が増えるのは 1 回だけ（結合テストで 2 スレッド同時実行して確認）。
+- **マイナス在庫を DB でも防ぐ**：`inventory.quantity` に `CHECK (quantity >= 0)`。
 - **MyBatis の動的 SQL**：検索条件は XML マッパーの `<where>` / `<if>` で組み立てる。
 
 ## 起動方法
@@ -77,6 +80,8 @@ backend/    Spring Boot（API）
     auth/     ログイン・JWT 発行
     user/     ユーザー
     master/   マスタ（item 商品 / location ロケーション / partner 取引先）
+    inbound/  入荷
+    inventory/ 在庫・在庫履歴
     config/   セキュリティ設定
     common/   共通（エラー処理）
   src/main/resources/
@@ -86,7 +91,8 @@ backend/    Spring Boot（API）
 frontend/   React（画面）
   src/api/      API クライアント
   src/auth/     ログイン状態の管理
-  src/components/ 共通部品（マスタ一覧・登録画面）
+  src/components/ 共通部品（マスタ一覧・登録画面、マスタ選択）
+  src/hooks/    共通フック（検索・ページング）
   src/layouts/  共通レイアウト（メニュー）
   src/pages/    各画面
 docker-compose.yml

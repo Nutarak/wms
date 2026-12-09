@@ -1,9 +1,7 @@
 import { api, toQuery } from './client'
+import type { Page } from './types'
 
-export interface Page<T> {
-  content: T[]
-  total: number
-}
+export type { Page }
 
 /** マスタ共通の項目 */
 export interface MasterRecord {

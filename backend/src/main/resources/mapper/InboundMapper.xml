@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.wms.inbound.InboundMapper">
+
+  <sql id="searchWhere">
+    <where>
+      <if test="keyword != null">
+        (o.order_no ILIKE '%' || #{keyword} || '%' OR p.name ILIKE '%' || #{keyword} || '%')
+      </if>
+      <if test="status != null">
+        AND o.status = #{status}
+      </if>
+      <if test="dateFrom != null">
+        AND o.scheduled_date &gt;= #{dateFrom}
+      </if>
+      <if test="dateTo != null">
+        AND o.scheduled_date &lt;= #{dateTo}
+      </if>
+    </where>
+  </sql>
+
+  <select id="search" resultType="com.example.wms.inbound.InboundModels$Summary">
+    SELECT o.id, o.order_no, o.scheduled_date, o.status,
+           p.code AS supplier_code, p.name AS supplier_name,
+           (SELECT COUNT(*)          FROM inbound_order_lines l WHERE l.inbound_order_id = o.id) AS line_count,
+           (SELECT SUM(planned_qty)  FROM inbound_order_lines l WHERE l.inbound_order_id = o.id) AS total_planned_qty,
+           (SELECT SUM(received_qty) FROM inbound_order_lines l WHERE l.inbound_order_id = o.id) AS total_received_qty,
+           o.received_at
+    FROM inbound_orders o
+    JOIN partners p ON p.id = o.supplier_id
+    <include refid="searchWhere"/>
+    ORDER BY o.scheduled_date DESC, o.id DESC
+    LIMIT #{page.size} OFFSET #{page.offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT COUNT(*)
+    FROM inbound_orders o
+    JOIN partners p ON p.id = o.supplier_id
+    <include refid="searchWhere"/>
+  </select>
+
+  <select id="findHeader" resultType="com.example.wms.inbound.InboundModels$Header">
+    SELECT o.id, o.order_no, o.scheduled_date, o.status,
+           p.id AS supplier_id, p.code AS supplier_code, p.name AS supplier_name,
+           o.note, o.created_by, o.created_at, o.received_by, o.received_at
+    FROM inbound_orders o
+    JOIN partners p ON p.id = o.supplier_id
+    WHERE o.id = #{id}
+  </select>
+
+  <select id="findLines" resultType="com.example.wms.inbound.InboundModels$Line">
+    SELECT l.id, l.line_no, i.id AS item_id, i.code AS item_code, i.name AS item_name, i.unit,
+           l.planned_qty, l.received_qty, loc.id AS location_id, loc.code AS location_code
+    FROM inbound_order_lines l
+    JOIN items i ON i.id = l.item_id
+    LEFT JOIN locations loc ON loc.id = l.location_id
+    WHERE l.inbound_order_id = #{orderId}
+    ORDER BY l.line_no
+  </select>
+
+  <!-- nextval は呼ぶたびに値が変わるので、キャッシュを無効にする -->
+  <select id="nextOrderNo" resultType="string" flushCache="true" useCache="false">
+    SELECT 'IN-' || to_char(current_date, 'YYYYMMDD') || '-' || lpad(nextval('inbound_order_no_seq')::text, 5, '0')
+  </select>
+
+  <select id="isActiveSupplier" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM partners WHERE id = #{partnerId} AND active AND partner_type = 'SUPPLIER')
+  </select>
+
+  <select id="countActiveItems" resultType="long">
+    SELECT COUNT(*) FROM items WHERE active AND id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
+  <select id="countActiveLocations" resultType="long">
+    SELECT COUNT(*) FROM locations WHERE active AND id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
+  <insert id="insertHeader" useGeneratedKeys="true" keyProperty="out.id" keyColumn="id">
+    INSERT INTO inbound_orders (order_no, supplier_id, scheduled_date, note, created_by)
+    VALUES (#{orderNo}, #{req.supplierId}, #{req.scheduledDate}, NULLIF(#{req.note}, ''), #{createdBy})
+  </insert>
+
+  <insert id="insertLine">
+    INSERT INTO inbound_order_lines (inbound_order_id, line_no, item_id, planned_qty)
+    VALUES (#{orderId}, #{lineNo}, #{itemId}, #{plannedQty})
+  </insert>
+
+  <update id="markCompleted">
+    UPDATE inbound_orders
+    SET status = 'COMPLETED', received_by = #{username}, received_at = now(), updated_at = now()
+    WHERE id = #{id} AND status = 'PLANNED'
+  </update>
+
+  <update id="markCancelled">
+    UPDATE inbound_orders
+    SET status = 'CANCELLED', updated_at = now()
+    WHERE id = #{id} AND status = 'PLANNED'
+  </update>
+
+  <update id="updateLineReceived">
+    UPDATE inbound_order_lines
+    SET received_qty = #{receivedQty}, location_id = #{locationId}
+    WHERE id = #{lineId}
+  </update>
+</mapper>

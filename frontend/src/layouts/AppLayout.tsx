@@ -1,10 +1,10 @@
 import {
   AppstoreOutlined,
   AuditOutlined,
+  CarOutlined,
   DashboardOutlined,
   DatabaseOutlined,
-  ExportOutlined,
-  ImportOutlined,
+  InboxOutlined,
   LogoutOutlined,
   UserOutlined,
 } from '@ant-design/icons'
@@ -15,6 +15,13 @@ import { useAuth } from '../auth/AuthContext'
 const { Header, Sider, Content } = Layout
 
 const ROLE_LABEL = { ADMIN: '管理者', OPERATOR: '作業者' } as const
+
+/** /inbound/12 のような詳細画面でも、メニューの「入荷管理」を選択状態にする */
+function selectedMenuKey(pathname: string): string {
+  if (pathname.startsWith('/master/')) return pathname
+  const first = '/' + (pathname.split('/')[1] ?? '')
+  return first
+}
 
 export default function AppLayout() {
   const { user, loading, logout } = useAuth()
@@ -31,8 +38,8 @@ export default function AppLayout() {
 
   const items: MenuProps['items'] = [
     { key: '/', icon: <DashboardOutlined />, label: 'ダッシュボード' },
-    { key: '/inbound', icon: <ImportOutlined />, label: '入荷管理' },
-    { key: '/outbound', icon: <ExportOutlined />, label: '出荷管理' },
+    { key: '/inbound', icon: <InboxOutlined />, label: '入荷管理' },
+    { key: '/outbound', icon: <CarOutlined />, label: '出荷管理' },
     { key: '/inventory', icon: <DatabaseOutlined />, label: '在庫照会' },
     { key: '/stocktake', icon: <AuditOutlined />, label: '棚卸' },
     ...(user.role === 'ADMIN'
@@ -58,7 +65,7 @@ export default function AppLayout() {
         <Menu
           theme="dark"
           mode="inline"
-          selectedKeys={[location.pathname]}
+          selectedKeys={[selectedMenuKey(location.pathname)]}
           defaultOpenKeys={['master']}
           items={items}
           onClick={({ key }) => navigate(key)}

@@ -1,9 +1,10 @@
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons'
 import { App, Button, Card, Form, Input, Modal, Select, Space, Switch, Table, Tag, type TableColumnsType } from 'antd'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
-import { masterApi, type MasterRecord, type Page } from '../api/masters'
+import { masterApi, type MasterRecord } from '../api/masters'
 import { useAuth } from '../auth/AuthContext'
+import { usePagedList } from '../hooks/usePagedList'
 
 type Filters = Record<string, string | boolean | undefined>
 
@@ -23,8 +24,6 @@ interface Props<T extends MasterRecord> {
   createDefaults?: Partial<T>
 }
 
-const PAGE_SIZE = 20
-const EMPTY = { content: [], total: 0 }
 
 /**
  * マスタ画面の共通部品：検索 → 一覧（ページング）→ 登録／編集モーダル。
@@ -38,38 +37,12 @@ export default function MasterListPage<T extends MasterRecord>(props: Props<T>) 
   const [searchForm] = Form.useForm<Filters>()
   const [editForm] = Form.useForm()
 
-  const [filters, setFilters] = useState<Filters>({})
-  const [page, setPage] = useState(1)
-  /** 保存後の再読み込み用。値を増やすと一覧を取り直す */
-  const [reloadCount, setReloadCount] = useState(0)
+  const list = usePagedList<T, Filters>(resource, (filters, page, size) =>
+    masterApi<T>(resource).list({ ...filters, page, size }),
+  )
   /** null: モーダル非表示、'new': 新規登録、T: 編集中のレコード */
   const [editing, setEditing] = useState<T | 'new' | null>(null)
   const [saving, setSaving] = useState(false)
-
-  // 一覧の取得。requestKey が変わるたびに取り直し、古いリクエストの結果は捨てる
-  const requestKey = JSON.stringify({ resource, filters, page, reloadCount })
-  const [result, setResult] = useState<{ key: string; data: Page<T> }>({ key: '', data: EMPTY })
-  const loading = result.key !== requestKey
-  const data = result.data
-
-  useEffect(() => {
-    let cancelled = false
-    masterApi<T>(resource)
-      .list({ ...filters, page: page - 1, size: PAGE_SIZE })
-      .then((data) => {
-        if (!cancelled) setResult({ key: requestKey, data })
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return
-        message.error(e instanceof Error ? e.message : '読み込みに失敗しました')
-        setResult((prev) => ({ key: requestKey, data: prev.data }))
-      })
-    return () => {
-      cancelled = true
-    }
-    // requestKey に resource / filters / page / reloadCount がすべて含まれる
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestKey, message])
 
   const openCreate = () => {
     editForm.resetFields()
@@ -101,7 +74,7 @@ export default function MasterListPage<T extends MasterRecord>(props: Props<T>) 
         message.success('更新しました')
       }
       setEditing(null)
-      setReloadCount((n) => n + 1)
+      list.reload()
     } catch (e) {
       if (e instanceof ApiError) {
         // サーバーの入力チェックエラーを各項目の下に表示する
@@ -149,11 +122,7 @@ export default function MasterListPage<T extends MasterRecord>(props: Props<T>) 
         form={searchForm}
         layout="inline"
         style={{ marginBottom: 16, rowGap: 8 }}
-        onFinish={(values) => {
-          setPage(1)
-          setFilters(values)
-          setReloadCount((n) => n + 1) // 同じ条件で再検索しても最新を取り直す
-        }}
+        onFinish={list.search}
       >
         <Form.Item name="keyword">
           <Input placeholder={keywordPlaceholder} allowClear style={{ width: 260 }} />
@@ -179,16 +148,9 @@ export default function MasterListPage<T extends MasterRecord>(props: Props<T>) 
         rowKey="id"
         size="middle"
         columns={allColumns}
-        dataSource={data.content}
-        loading={loading}
-        pagination={{
-          current: page,
-          pageSize: PAGE_SIZE,
-          total: data.total,
-          showSizeChanger: false,
-          showTotal: (total) => `全 ${total} 件`,
-          onChange: setPage,
-        }}
+        dataSource={list.data.content}
+        loading={list.loading}
+        pagination={list.pagination}
       />
 
       <Modal
