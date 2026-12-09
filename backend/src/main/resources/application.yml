@@ -26,6 +26,9 @@ app:
     ttl: 8h
   demo-users:
     enabled: ${DEMO_USERS_ENABLED:true}
+  demo-data:
+    # 初回起動時（入荷データが 1 件もないとき）に、直近の入出荷・棚卸の業務データを作る
+    enabled: ${DEMO_DATA_ENABLED:true}
 
 management:
   endpoints:

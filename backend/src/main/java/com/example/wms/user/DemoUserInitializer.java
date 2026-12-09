@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Component;
  * 本番では DEMO_USERS_ENABLED=false にする。
  */
 @Component
+@Order(1)
 @ConditionalOnProperty(name = "app.demo-users.enabled", havingValue = "true")
 public class DemoUserInitializer implements ApplicationRunner {
 

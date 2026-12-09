@@ -2,6 +2,16 @@
 
 倉庫の入荷・出荷・在庫・棚卸を管理する Web アプリケーションです（ポートフォリオ用）。
 
+## 画面
+
+| ダッシュボード | 出荷管理 |
+|---|---|
+| ![ダッシュボード](docs/screenshots/dashboard.png) | ![出荷一覧](docs/screenshots/outbound-list.png) |
+| **ピッキングリスト（引当済）** | **入荷実績登録** |
+| ![ピッキングリスト](docs/screenshots/outbound-picking.png) | ![入荷実績登録](docs/screenshots/inbound-receive.png) |
+| **在庫履歴** | **棚卸（差異あり）** |
+| ![在庫履歴](docs/screenshots/inventory-history.png) | ![棚卸](docs/screenshots/stocktake.png) |
+
 ## 技術スタック
 
 | 分類 | 技術 |
@@ -61,8 +71,13 @@ docker compose up -d --build
 | admin | admin123 | 管理者 |
 | operator | operator123 | 作業者 |
 
-デモデータ（商品 8 件・ロケーション 8 件・取引先 5 件）が自動で登録されます。
-本番環境では `DEMO_USERS_ENABLED=false`、`DEMO_DATA_LOCATION=`（空）にすると、デモユーザー・デモデータ・ワンクリックログインがすべて無効になります。
+デモデータが自動で登録されます。
+
+- マスタ：商品 8 件・ロケーション 8 件・取引先 5 件
+- 業務データ：初回起動時に、起動日から見て直近 10 日間の入荷・出荷・棚卸を作成します（本日の予定、遅延、引当待ち、安全在庫割れの商品なども含む）。画面操作と同じ業務ロジックを通して作るので、在庫数と在庫履歴は常に一致します。
+
+本番環境では `DEMO_USERS_ENABLED=false`、`DEMO_DATA_ENABLED=false`、`DEMO_DATA_LOCATION=`（空）にすると、デモユーザー・デモデータ・ワンクリックログインがすべて無効になります。
+デモデータを作り直すときは `docker compose down -v` で DB を消してから起動してください。
 
 ## ローカル開発
 
@@ -91,6 +106,7 @@ backend/    Spring Boot（API）
     outbound/ 出荷（引当・ピッキング・出荷確定）
     stocktake/ 棚卸
     dashboard/ ダッシュボード集計
+    demo/      デモ用業務データの作成
     inventory/ 在庫・在庫履歴
     config/   セキュリティ設定
     common/   共通（エラー処理）

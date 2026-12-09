@@ -1,0 +1,5 @@
+# テスト用の上書き設定（classpath:/config/application.yml は通常の application.yml より優先される）
+app:
+  demo-data:
+    # 業務デモデータはテスト結果に影響しないよう作らない（DemoDataSeederTest だけ有効にする）
+    enabled: false
