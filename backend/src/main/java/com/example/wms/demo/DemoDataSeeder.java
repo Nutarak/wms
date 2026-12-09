@@ -13,7 +13,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -37,6 +41,10 @@ import com.example.wms.stocktake.StocktakeService;
  * 過去の日付に書き換え、「起動した日から見て直近 10 日間に業務があった倉庫」に見えるようにする。
  * </p>
  * 全体を 1 つのトランザクションで実行し、途中で失敗したら何も残さない。
+ * <p>
+ * 公開デモ環境では {@code app.demo-data.reset-on-startup=true} にして、起動のたびにマスタと業務データを
+ * 作り直す（誰でも管理者でログインして操作できるため。ユーザーは消さない）。
+ * </p>
  */
 @Component
 @Order(2)
@@ -52,26 +60,52 @@ public class DemoDataSeeder implements ApplicationRunner {
 	private final StocktakeService stocktakeService;
 	private final JdbcTemplate jdbc;
 	private final TransactionTemplate tx;
+	private final boolean resetOnStartup;
 
 	private LocalDate today;
 
 	public DemoDataSeeder(InboundService inboundService, OutboundService outboundService,
-			StocktakeService stocktakeService, JdbcTemplate jdbc, TransactionTemplate tx) {
+			StocktakeService stocktakeService, JdbcTemplate jdbc, TransactionTemplate tx,
+			@Value("${app.demo-data.reset-on-startup:false}") boolean resetOnStartup) {
 		this.inboundService = inboundService;
 		this.outboundService = outboundService;
 		this.stocktakeService = stocktakeService;
 		this.jdbc = jdbc;
 		this.tx = tx;
+		this.resetOnStartup = resetOnStartup;
 	}
 
 	@Override
 	public void run(ApplicationArguments args) {
+		if (resetOnStartup) {
+			resetAndSeed();
+			return;
+		}
 		if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM inbound_orders)", Boolean.class))) {
 			return; // 既にデータがある
 		}
 		today = jdbc.queryForObject("SELECT current_date", LocalDate.class);
 		tx.executeWithoutResult(status -> seed());
 		log.info("デモ用の業務データを作成しました（基準日 {}）", today);
+	}
+
+	/** マスタ・業務データをすべて消して、デモ用のマスタと業務データを作り直す */
+	public void resetAndSeed() {
+		today = jdbc.queryForObject("SELECT current_date", LocalDate.class);
+		tx.executeWithoutResult(status -> {
+			jdbc.execute("""
+					TRUNCATE inbound_orders, inbound_order_lines, outbound_orders, outbound_order_lines,
+					  outbound_allocations, stocktakes, stocktake_lines, inventory, inventory_transactions,
+					  items, locations, partners
+					RESTART IDENTITY CASCADE""");
+			for (String seq : List.of("inbound_order_no_seq", "outbound_order_no_seq", "stocktake_no_seq")) {
+				jdbc.execute("ALTER SEQUENCE " + seq + " RESTART");
+			}
+			new ResourceDatabasePopulator(new ClassPathResource("db/demo/R__demo_master_data.sql"))
+					.populate(DataSourceUtils.getConnection(jdbc.getDataSource()));
+			seed();
+		});
+		log.info("デモデータをリセットしました（基準日 {}）", today);
 	}
 
 	/** シナリオ本体。日付は「今日から何日前か」で書く */

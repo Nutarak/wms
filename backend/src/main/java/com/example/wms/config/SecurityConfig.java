@@ -52,7 +52,9 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/auth/demo-accounts").permitAll()
 						.requestMatchers("/actuator/health").permitAll()
-						.anyRequest().authenticated())
+						.requestMatchers("/api/**", "/actuator/**").authenticated()
+						// 画面（React のビルド成果物）は誰でも取得できる。単一イメージで配信するとき用
+						.anyRequest().permitAll())
 				.oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults()));
 		return http.build();
 	}

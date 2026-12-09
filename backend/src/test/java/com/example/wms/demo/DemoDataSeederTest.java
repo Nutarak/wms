@@ -107,4 +107,22 @@ class DemoDataSeederTest {
 		seeder.run(null);
 		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inbound_orders", Integer.class)).isEqualTo(before);
 	}
+
+	@Test
+	void リセットすると画面から変更したマスタと業務データが元に戻る() throws Exception {
+		jdbc.update("UPDATE items SET name = '書き換えられた商品', active = false WHERE code = 'ITM-0001'");
+		jdbc.update("DELETE FROM outbound_allocations");
+		jdbc.update("UPDATE outbound_orders SET status = 'CANCELLED'");
+		String before = jdbc.queryForObject("SELECT string_agg(order_no, ',' ORDER BY id) FROM inbound_orders",
+				String.class);
+
+		seeder.resetAndSeed();
+
+		assertThat(jdbc.queryForObject("SELECT name FROM items WHERE code = 'ITM-0001'", String.class))
+				.isEqualTo("ミネラルウォーター 500ml");
+		assertThat(jdbc.queryForObject("SELECT string_agg(order_no, ',' ORDER BY id) FROM inbound_orders",
+				String.class)).isEqualTo(before);
+		assertThat(jdbc.queryForObject("SELECT SUM(allocated_qty) FROM inventory", Integer.class)).isEqualTo(30);
+		ダッシュボードの各項目にデータがある();
+	}
 }

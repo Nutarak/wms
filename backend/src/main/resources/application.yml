@@ -29,6 +29,12 @@ app:
   demo-data:
     # 初回起動時（入荷データが 1 件もないとき）に、直近の入出荷・棚卸の業務データを作る
     enabled: ${DEMO_DATA_ENABLED:true}
+    # 公開デモ用：起動のたびにマスタと業務データを作り直す
+    reset-on-startup: ${DEMO_DATA_RESET_ON_STARTUP:false}
+
+server:
+  # Render などのホスティングは待ち受けポートを環境変数 PORT で指定する
+  port: ${PORT:8080}
 
 management:
   endpoints:

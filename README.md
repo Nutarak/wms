@@ -88,6 +88,17 @@ docker compose up -d --build
 本番環境では `DEMO_USERS_ENABLED=false`、`DEMO_DATA_ENABLED=false`、`DEMO_DATA_LOCATION=`（空）にすると、デモユーザー・デモデータ・ワンクリックログインがすべて無効になります。
 デモデータを作り直すときは `docker compose down -v` で DB を消してから起動してください。
 
+## 公開デモのデプロイ（Render + Neon）
+
+無料プランで、画面と API を 1 つのサービスとして公開します（ルートの `Dockerfile` でフロントエンドをビルドして Spring Boot から配信）。
+
+1. [Neon](https://neon.tech) で PostgreSQL を作成（リージョン：Singapore）し、接続文字列（`postgresql://...`）をコピー
+2. [Render](https://render.com) で **New → Blueprint** を選び、このリポジトリを指定（`render.yaml` を読み込む）
+3. `DATABASE_URL` に 1. の接続文字列を入力してデプロイ
+
+- `DEMO_DATA_RESET_ON_STARTUP=true` により、起動のたびにマスタと業務データを作り直します（誰でも管理者でログインできるため）。
+- 無料プランは 15 分間アクセスがないと休止し、次のアクセス時の起動に 1 分ほどかかります。
+
 ## ローカル開発
 
 ```bash
