@@ -50,6 +50,20 @@ function StockTab() {
             render: (q: number, r) => `${q} ${r.unit}`,
           },
           {
+            title: '引当済',
+            dataIndex: 'allocatedQty',
+            width: 90,
+            align: 'right',
+            render: (q: number) => (q > 0 ? <span style={{ color: '#d46b08' }}>{q}</span> : 0),
+          },
+          {
+            title: '引当可能',
+            dataIndex: 'availableQty',
+            width: 100,
+            align: 'right',
+            render: (q: number) => <strong>{q}</strong>,
+          },
+          {
             title: '最終更新',
             dataIndex: 'updatedAt',
             width: 170,

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.wms.outbound.OutboundMapper">
+
+  <sql id="searchWhere">
+    <where>
+      <if test="keyword != null">
+        (o.order_no ILIKE '%' || #{keyword} || '%' OR p.name ILIKE '%' || #{keyword} || '%')
+      </if>
+      <if test="status != null">
+        AND o.status = #{status}
+      </if>
+      <if test="dateFrom != null">
+        AND o.scheduled_date &gt;= #{dateFrom}
+      </if>
+      <if test="dateTo != null">
+        AND o.scheduled_date &lt;= #{dateTo}
+      </if>
+    </where>
+  </sql>
+
+  <select id="search" resultType="com.example.wms.outbound.OutboundModels$Summary">
+    SELECT o.id, o.order_no, o.scheduled_date, o.status,
+           p.code AS customer_code, p.name AS customer_name,
+           (SELECT COUNT(*)         FROM outbound_order_lines l WHERE l.outbound_order_id = o.id) AS line_count,
+           (SELECT SUM(ordered_qty) FROM outbound_order_lines l WHERE l.outbound_order_id = o.id) AS total_ordered_qty,
+           o.shipped_at
+    FROM outbound_orders o
+    JOIN partners p ON p.id = o.customer_id
+    <include refid="searchWhere"/>
+    ORDER BY o.scheduled_date DESC, o.id DESC
+    LIMIT #{page.size} OFFSET #{page.offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT COUNT(*)
+    FROM outbound_orders o
+    JOIN partners p ON p.id = o.customer_id
+    <include refid="searchWhere"/>
+  </select>
+
+  <select id="findHeader" resultType="com.example.wms.outbound.OutboundModels$Header">
+    SELECT o.id, o.order_no, o.scheduled_date, o.status,
+           p.id AS customer_id, p.code AS customer_code, p.name AS customer_name,
+           o.note, o.created_by, o.created_at, o.allocated_by, o.allocated_at, o.shipped_by, o.shipped_at
+    FROM outbound_orders o
+    JOIN partners p ON p.id = o.customer_id
+    WHERE o.id = #{id}
+  </select>
+
+  <select id="lockStatus" resultType="com.example.wms.outbound.OutboundStatus" flushCache="true" useCache="false">
+    SELECT status FROM outbound_orders WHERE id = #{id} FOR UPDATE
+  </select>
+
+  <select id="findLines" resultType="com.example.wms.outbound.OutboundModels$Line">
+    SELECT l.id, l.line_no, i.id AS item_id, i.code AS item_code, i.name AS item_name, i.unit, l.ordered_qty
+    FROM outbound_order_lines l
+    JOIN items i ON i.id = l.item_id
+    WHERE l.outbound_order_id = #{orderId}
+    ORDER BY l.line_no
+  </select>
+
+  <!-- ピッキングリスト：歩く順番になるよう棚番順に並べる -->
+  <select id="findPicks" resultType="com.example.wms.outbound.OutboundModels$Pick">
+    SELECT a.line_id, i.id AS item_id, i.code AS item_code, i.name AS item_name, i.unit,
+           loc.id AS location_id, loc.code AS location_code, loc.zone, a.qty
+    FROM outbound_allocations a
+    JOIN outbound_order_lines l ON l.id = a.line_id
+    JOIN items i ON i.id = a.item_id
+    JOIN locations loc ON loc.id = a.location_id
+    WHERE l.outbound_order_id = #{orderId}
+    ORDER BY loc.code, i.code
+  </select>
+
+  <select id="findAllocations" resultType="com.example.wms.inventory.Allocation$Result">
+    SELECT a.line_id, a.item_id, a.location_id, a.qty
+    FROM outbound_allocations a
+    JOIN outbound_order_lines l ON l.id = a.line_id
+    WHERE l.outbound_order_id = #{orderId}
+    ORDER BY a.id
+  </select>
+
+  <select id="nextOrderNo" resultType="string" flushCache="true" useCache="false">
+    SELECT 'OUT-' || to_char(current_date, 'YYYYMMDD') || '-' || lpad(nextval('outbound_order_no_seq')::text, 5, '0')
+  </select>
+
+  <select id="isActiveCustomer" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM partners WHERE id = #{partnerId} AND active AND partner_type = 'CUSTOMER')
+  </select>
+
+  <select id="countActiveItems" resultType="long">
+    SELECT COUNT(*) FROM items WHERE active AND id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
+  <insert id="insertHeader" useGeneratedKeys="true" keyProperty="out.id" keyColumn="id">
+    INSERT INTO outbound_orders (order_no, customer_id, scheduled_date, note, created_by)
+    VALUES (#{orderNo}, #{req.customerId}, #{req.scheduledDate}, NULLIF(#{req.note}, ''), #{createdBy})
+  </insert>
+
+  <insert id="insertLine">
+    INSERT INTO outbound_order_lines (outbound_order_id, line_no, item_id, ordered_qty)
+    VALUES (#{orderId}, #{lineNo}, #{itemId}, #{orderedQty})
+  </insert>
+
+  <insert id="insertAllocation">
+    INSERT INTO outbound_allocations (line_id, item_id, location_id, qty)
+    VALUES (#{a.lineId}, #{a.itemId}, #{a.locationId}, #{a.qty})
+  </insert>
+
+  <delete id="deleteAllocations">
+    DELETE FROM outbound_allocations
+    WHERE line_id IN (SELECT id FROM outbound_order_lines WHERE outbound_order_id = #{orderId})
+  </delete>
+
+  <update id="updateStatus">
+    UPDATE outbound_orders SET
+      status = #{status},
+      <if test="status.name() == 'ALLOCATED'">allocated_by = #{username}, allocated_at = now(),</if>
+      <if test="status.name() == 'SHIPPED'">shipped_by = #{username}, shipped_at = now(),</if>
+      updated_at = now()
+    WHERE id = #{id}
+  </update>
+</mapper>

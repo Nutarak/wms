@@ -10,6 +10,10 @@ export interface InventoryRow {
   locationCode: string
   zone: string
   quantity: number
+  /** 出荷のために引当済みの数量 */
+  allocatedQty: number
+  /** 引当可能数 */
+  availableQty: number
   updatedAt: string
 }
 
@@ -37,6 +41,9 @@ export interface InventoryTransaction {
 export const inventoryApi = {
   list: (filters: { keyword?: string; zone?: string }, page: number, size: number) =>
     api<Page<InventoryRow>>(`/inventory${toQuery({ ...filters, page, size })}`),
+  /** 商品ごとの引当可能数 { 商品ID: 数量 } */
+  available: (itemIds: number[]) =>
+    api<Record<string, number>>(`/inventory/available${toQuery({ itemIds: itemIds.join(',') })}`),
   transactions: (filters: { keyword?: string; txType?: TxType }, page: number, size: number) =>
     api<Page<InventoryTransaction>>(`/inventory/transactions${toQuery({ ...filters, page, size })}`),
 }

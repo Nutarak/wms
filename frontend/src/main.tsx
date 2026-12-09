@@ -14,11 +14,13 @@ import InboundDetailPage from './pages/inbound/InboundDetailPage'
 import InboundListPage from './pages/inbound/InboundListPage'
 import InventoryPage from './pages/inventory/InventoryPage'
 import ItemMasterPage from './pages/master/ItemMasterPage'
+import OutboundCreatePage from './pages/outbound/OutboundCreatePage'
+import OutboundDetailPage from './pages/outbound/OutboundDetailPage'
+import OutboundListPage from './pages/outbound/OutboundListPage'
 import LocationMasterPage from './pages/master/LocationMasterPage'
 import PartnerMasterPage from './pages/master/PartnerMasterPage'
 
 const pages: [path: string, title: string][] = [
-  ['/outbound', '出荷管理'],
   ['/stocktake', '棚卸'],
 ]
 
@@ -39,6 +41,9 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/inbound" element={<InboundListPage />} />
                 <Route path="/inbound/new" element={<InboundCreatePage />} />
                 <Route path="/inbound/:id" element={<InboundDetailPage />} />
+                <Route path="/outbound" element={<OutboundListPage />} />
+                <Route path="/outbound/new" element={<OutboundCreatePage />} />
+                <Route path="/outbound/:id" element={<OutboundDetailPage />} />
                 <Route path="/inventory" element={<InventoryPage />} />
                 <Route path="/master/items" element={<ItemMasterPage />} />
                 <Route path="/master/locations" element={<LocationMasterPage />} />

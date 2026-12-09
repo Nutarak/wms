@@ -12,5 +12,9 @@ public record InventoryRow(
 		String locationCode,
 		String zone,
 		int quantity,
+		/** 出荷のために引当済みの数量 */
+		int allocatedQty,
+		/** 引当可能数（quantity - allocatedQty） */
+		int availableQty,
 		OffsetDateTime updatedAt) {
 }

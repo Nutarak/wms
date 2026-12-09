@@ -19,7 +19,7 @@
   <select id="search" resultType="com.example.wms.inventory.InventoryRow">
     SELECT i.id AS item_id, i.code AS item_code, i.name AS item_name, i.unit,
            l.id AS location_id, l.code AS location_code, l.zone,
-           inv.quantity, inv.updated_at
+           inv.quantity, inv.allocated_qty, inv.quantity - inv.allocated_qty AS available_qty, inv.updated_at
     FROM inventory inv
     JOIN items i     ON i.id = inv.item_id
     JOIN locations l ON l.id = inv.location_id
@@ -43,6 +43,46 @@
     VALUES (#{itemId}, #{locationId}, #{qty})
     ON CONFLICT (item_id, location_id)
     DO UPDATE SET quantity = inventory.quantity + EXCLUDED.quantity, updated_at = now()
+    RETURNING quantity
+  </select>
+
+  <select id="findAvailable" resultType="com.example.wms.inventory.Allocation$Available">
+    SELECT inv.item_id, SUM(inv.quantity - inv.allocated_qty)::int AS available_qty
+    FROM inventory inv
+    JOIN locations l ON l.id = inv.location_id AND l.active
+    WHERE inv.item_id IN
+    <foreach collection="itemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    GROUP BY inv.item_id
+  </select>
+
+  <!-- 悲観ロック：引当が終わる（トランザクションが終わる）まで、他の引当・出庫はこの行を変更できない。
+       ORDER BY inv.id で常に同じ順にロックし、デッドロックを防ぐ。無効なロケーションからは引当しない -->
+  <select id="lockStock" resultType="com.example.wms.inventory.StockRow" flushCache="true" useCache="false">
+    SELECT inv.id, inv.item_id, inv.location_id, l.code AS location_code, inv.quantity, inv.allocated_qty
+    FROM inventory inv
+    JOIN locations l ON l.id = inv.location_id
+    WHERE inv.item_id IN
+    <foreach collection="itemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+      AND l.active
+      AND inv.quantity > inv.allocated_qty
+    ORDER BY inv.id
+    FOR UPDATE OF inv
+  </select>
+
+  <update id="addAllocated">
+    UPDATE inventory SET allocated_qty = allocated_qty + #{qty}, updated_at = now()
+    WHERE id = #{inventoryId}
+  </update>
+
+  <update id="releaseAllocated">
+    UPDATE inventory SET allocated_qty = allocated_qty - #{qty}, updated_at = now()
+    WHERE item_id = #{itemId} AND location_id = #{locationId}
+  </update>
+
+  <select id="shipAllocated" resultType="int" flushCache="true" useCache="false">
+    UPDATE inventory
+    SET quantity = quantity - #{qty}, allocated_qty = allocated_qty - #{qty}, updated_at = now()
+    WHERE item_id = #{itemId} AND location_id = #{locationId}
     RETURNING quantity
   </select>
 

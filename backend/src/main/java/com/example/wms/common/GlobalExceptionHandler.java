@@ -3,6 +3,7 @@ package com.example.wms.common;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -45,6 +46,15 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(DuplicateKeyException.class)
 	ProblemDetail handleDuplicateKey(DuplicateKeyException e) {
 		return problem(HttpStatus.CONFLICT, "登録できません", "同じコードが既に登録されています");
+	}
+
+	/**
+	 * その他の DB 制約違反（CHECK 制約など）。アプリのチェックをすり抜けた不整合を DB が止めた場合。
+	 * 例：マイナス在庫・在庫を超える引当。
+	 */
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	ProblemDetail handleDataIntegrity(DataIntegrityViolationException e) {
+		return problem(HttpStatus.CONFLICT, "更新できません", "データの整合性が取れないため処理できませんでした。画面を再読み込みしてやり直してください");
 	}
 
 	/** 入力チェックエラー。項目ごとのメッセージを errors に入れて返す。 */
