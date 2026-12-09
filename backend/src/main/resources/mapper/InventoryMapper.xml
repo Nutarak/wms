@@ -2,6 +2,12 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.example.wms.inventory.InventoryMapper">
 
+  <!-- 棚卸中のロケーションを除く条件（l は locations の別名）。全エリア棚卸（zone IS NULL）はすべてが対象 -->
+  <sql id="notFrozen">
+    NOT EXISTS (SELECT 1 FROM stocktakes s
+                WHERE s.status = 'IN_PROGRESS' AND (s.zone IS NULL OR s.zone = l.zone))
+  </sql>
+
   <sql id="searchWhere">
     <where>
       inv.quantity > 0
@@ -49,7 +55,7 @@
   <select id="findAvailable" resultType="com.example.wms.inventory.Allocation$Available">
     SELECT inv.item_id, SUM(inv.quantity - inv.allocated_qty)::int AS available_qty
     FROM inventory inv
-    JOIN locations l ON l.id = inv.location_id AND l.active
+    JOIN locations l ON l.id = inv.location_id AND l.active AND <include refid="notFrozen"/>
     WHERE inv.item_id IN
     <foreach collection="itemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     GROUP BY inv.item_id
@@ -64,6 +70,7 @@
     WHERE inv.item_id IN
     <foreach collection="itemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
       AND l.active
+      AND <include refid="notFrozen"/>
       AND inv.quantity > inv.allocated_qty
     ORDER BY inv.id
     FOR UPDATE OF inv
@@ -85,6 +92,28 @@
     WHERE item_id = #{itemId} AND location_id = #{locationId}
     RETURNING quantity
   </select>
+
+  <select id="findFrozenLocationCodes" resultType="string">
+    SELECT l.code FROM locations l
+    WHERE l.id IN
+    <foreach collection="locationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+      AND NOT <include refid="notFrozen"/>
+    ORDER BY l.code
+  </select>
+
+  <select id="lockRows" resultType="com.example.wms.inventory.StockRow" flushCache="true" useCache="false">
+    SELECT inv.id, inv.item_id, inv.location_id, l.code AS location_code, inv.quantity, inv.allocated_qty
+    FROM inventory inv
+    JOIN locations l ON l.id = inv.location_id
+    WHERE (inv.item_id, inv.location_id) IN
+    <foreach collection="targets" item="t" open="(" separator="," close=")">(#{t.itemId}, #{t.locationId})</foreach>
+    ORDER BY inv.id
+    FOR UPDATE OF inv
+  </select>
+
+  <update id="setQuantity">
+    UPDATE inventory SET quantity = #{quantity}, updated_at = now() WHERE id = #{inventoryId}
+  </update>
 
   <insert id="insertTransaction">
     INSERT INTO inventory_transactions

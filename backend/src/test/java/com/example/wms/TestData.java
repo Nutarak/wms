@@ -33,6 +33,14 @@ public final class TestData {
 				.andReturn().getResponse().getContentAsString();
 	}
 
+	public String put(String url, String json, int expectedStatus) throws Exception {
+		return mvc.perform(MockMvcRequestBuilders.put(url)
+				.header("Authorization", auth)
+				.contentType(MediaType.APPLICATION_JSON).content(json))
+				.andExpect(status().is(expectedStatus))
+				.andReturn().getResponse().getContentAsString();
+	}
+
 	public String get(String url) throws Exception {
 		return mvc.perform(MockMvcRequestBuilders.get(url)
 				.header("Authorization", auth))
@@ -46,9 +54,18 @@ public final class TestData {
 	}
 
 	public long location(String codePrefix) throws Exception {
+		return location(codePrefix, "T");
+	}
+
+	public long location(String codePrefix, String zone) throws Exception {
 		return id(post("/api/locations", """
-				{"code":"%s-%d","zone":"T"}
-				""".formatted(codePrefix, SEQ.incrementAndGet()), 201));
+				{"code":"%s-%d","zone":"%s"}
+				""".formatted(codePrefix, SEQ.incrementAndGet(), zone), 201));
+	}
+
+	/** テストごとに重ならないエリア名（棚卸中のエリアは入出庫停止になるため） */
+	public static String uniqueZone() {
+		return "TZ" + SEQ.incrementAndGet();
 	}
 
 	public long partner(String code) throws Exception {

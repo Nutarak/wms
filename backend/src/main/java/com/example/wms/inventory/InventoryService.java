@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.wms.common.BadRequestException;
 import com.example.wms.common.ConflictException;
 import com.example.wms.common.PageQuery;
 import com.example.wms.common.PageResult;
@@ -54,6 +55,10 @@ public class InventoryService {
 	public int receive(long itemId, long locationId, int qty, String refNo, String username) {
 		if (qty <= 0) {
 			throw new IllegalArgumentException("qty must be positive");
+		}
+		List<String> frozen = mapper.findFrozenLocationCodes(List.of(locationId));
+		if (!frozen.isEmpty()) {
+			throw new BadRequestException("ロケーション " + frozen.get(0) + " は棚卸中のため入庫できません");
 		}
 		int after = mapper.addQuantity(itemId, locationId, qty);
 		mapper.insertTransaction(itemId, locationId, TxType.INBOUND, qty, after, refNo, username);
@@ -116,9 +121,51 @@ public class InventoryService {
 	/** 出庫：引当済みの在庫を減らし、履歴を残す */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void ship(List<Allocation.Result> allocations, String refNo, String username) {
+		List<String> frozen = mapper.findFrozenLocationCodes(
+				allocations.stream().map(Allocation.Result::locationId).distinct().toList());
+		if (!frozen.isEmpty()) {
+			throw new ConflictException(
+					"ロケーション " + String.join("、", frozen) + " は棚卸中のため出荷できません。棚卸の確定後に出荷してください");
+		}
 		for (Allocation.Result a : allocations) {
 			int after = mapper.shipAllocated(a.itemId(), a.locationId(), a.qty());
 			mapper.insertTransaction(a.itemId(), a.locationId(), TxType.OUTBOUND, -a.qty(), after, refNo, username);
+		}
+	}
+
+	/**
+	 * 棚卸調整：各在庫行の数量を実数（countedQty）に合わせ、差があれば履歴（ADJUST）を残す。
+	 * 実数が引当済数より少ない行があれば、何も更新せずにエラーにする。
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void adjust(List<Adjustment> adjustments, String refNo, String username) {
+		if (adjustments.isEmpty()) {
+			return;
+		}
+		Map<String, StockRow> rows = mapper.lockRows(adjustments).stream()
+				.collect(Collectors.toMap(r -> r.itemId() + ":" + r.locationId(), r -> r));
+
+		List<String> errors = new ArrayList<>();
+		for (Adjustment a : adjustments) {
+			StockRow row = rows.get(a.itemId() + ":" + a.locationId());
+			if (row != null && a.countedQty() < row.allocatedQty()) {
+				errors.add("%s / %s（実数 %d、引当済 %d）".formatted(a.locationCode(), a.itemCode(), a.countedQty(),
+						row.allocatedQty()));
+			}
+		}
+		if (!errors.isEmpty()) {
+			throw new ConflictException("実数が出荷のための引当済数より少ないため確定できません。出荷指示を取消してから確定してください："
+					+ String.join("、", errors));
+		}
+
+		for (Adjustment a : adjustments) {
+			StockRow row = rows.get(a.itemId() + ":" + a.locationId());
+			int diff = a.countedQty() - row.quantity();
+			if (diff == 0) {
+				continue;
+			}
+			mapper.setQuantity(row.id(), a.countedQty());
+			mapper.insertTransaction(a.itemId(), a.locationId(), TxType.ADJUST, diff, a.countedQty(), refNo, username);
 		}
 	}
 

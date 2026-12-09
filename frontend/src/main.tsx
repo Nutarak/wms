@@ -8,21 +8,18 @@ import './index.css'
 import AppLayout from './layouts/AppLayout'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
-import PlaceholderPage from './pages/PlaceholderPage'
 import InboundCreatePage from './pages/inbound/InboundCreatePage'
 import InboundDetailPage from './pages/inbound/InboundDetailPage'
 import InboundListPage from './pages/inbound/InboundListPage'
 import InventoryPage from './pages/inventory/InventoryPage'
 import ItemMasterPage from './pages/master/ItemMasterPage'
+import LocationMasterPage from './pages/master/LocationMasterPage'
+import PartnerMasterPage from './pages/master/PartnerMasterPage'
 import OutboundCreatePage from './pages/outbound/OutboundCreatePage'
 import OutboundDetailPage from './pages/outbound/OutboundDetailPage'
 import OutboundListPage from './pages/outbound/OutboundListPage'
-import LocationMasterPage from './pages/master/LocationMasterPage'
-import PartnerMasterPage from './pages/master/PartnerMasterPage'
-
-const pages: [path: string, title: string][] = [
-  ['/stocktake', '棚卸'],
-]
+import StocktakeDetailPage from './pages/stocktake/StocktakeDetailPage'
+import StocktakeListPage from './pages/stocktake/StocktakeListPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -35,9 +32,6 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/login" element={<LoginPage />} />
               <Route element={<AppLayout />}>
                 <Route index element={<DashboardPage />} />
-                {pages.map(([path, title]) => (
-                  <Route key={path} path={path} element={<PlaceholderPage title={title} />} />
-                ))}
                 <Route path="/inbound" element={<InboundListPage />} />
                 <Route path="/inbound/new" element={<InboundCreatePage />} />
                 <Route path="/inbound/:id" element={<InboundDetailPage />} />
@@ -45,6 +39,8 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/outbound/new" element={<OutboundCreatePage />} />
                 <Route path="/outbound/:id" element={<OutboundDetailPage />} />
                 <Route path="/inventory" element={<InventoryPage />} />
+                <Route path="/stocktake" element={<StocktakeListPage />} />
+                <Route path="/stocktake/:id" element={<StocktakeDetailPage />} />
                 <Route path="/master/items" element={<ItemMasterPage />} />
                 <Route path="/master/locations" element={<LocationMasterPage />} />
                 <Route path="/master/partners" element={<PartnerMasterPage />} />

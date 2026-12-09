@@ -38,6 +38,14 @@ public interface InventoryMapper {
 	 */
 	int shipAllocated(@Param("itemId") long itemId, @Param("locationId") long locationId, @Param("qty") int qty);
 
+	/** 指定したロケーションのうち、棚卸中（入出庫停止中）のものの棚番 */
+	List<String> findFrozenLocationCodes(@Param("locationIds") Collection<Long> locationIds);
+
+	/** 棚卸調整のために、商品 × ロケーションの在庫行をロックして取得する */
+	List<StockRow> lockRows(@Param("targets") Collection<Adjustment> targets);
+
+	void setQuantity(@Param("inventoryId") long inventoryId, @Param("quantity") int quantity);
+
 	void insertTransaction(@Param("itemId") long itemId, @Param("locationId") long locationId,
 			@Param("txType") TxType txType, @Param("change") int change, @Param("after") int after,
 			@Param("refNo") String refNo, @Param("createdBy") String createdBy);

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.wms.stocktake.StocktakeMapper">
+
+  <select id="search" resultType="com.example.wms.stocktake.StocktakeModels$Summary">
+    SELECT s.id, s.stocktake_no, s.zone, s.status,
+           (SELECT COUNT(*) FROM stocktake_lines l WHERE l.stocktake_id = s.id) AS line_count,
+           (SELECT COUNT(*) FROM stocktake_lines l WHERE l.stocktake_id = s.id AND l.counted_qty IS NOT NULL) AS counted_count,
+           (SELECT COUNT(*) FROM stocktake_lines l WHERE l.stocktake_id = s.id AND l.counted_qty &lt;&gt; l.book_qty) AS diff_count,
+           s.created_by, s.created_at, s.completed_at
+    FROM stocktakes s
+    <where>
+      <if test="status != null">s.status = #{status}</if>
+    </where>
+    ORDER BY s.id DESC
+    LIMIT #{page.size} OFFSET #{page.offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT COUNT(*) FROM stocktakes s
+    <where>
+      <if test="status != null">s.status = #{status}</if>
+    </where>
+  </select>
+
+  <select id="findHeader" resultType="com.example.wms.stocktake.StocktakeModels$Header">
+    SELECT id, stocktake_no, zone, status, note, created_by, created_at, completed_by, completed_at
+    FROM stocktakes WHERE id = #{id}
+  </select>
+
+  <select id="lockStatus" resultType="com.example.wms.stocktake.StocktakeStatus" flushCache="true" useCache="false">
+    SELECT status FROM stocktakes WHERE id = #{id} FOR UPDATE
+  </select>
+
+  <!-- 棚番順（数える人が歩く順番） -->
+  <select id="findLines" resultType="com.example.wms.stocktake.StocktakeModels$Line">
+    SELECT l.id, i.id AS item_id, i.code AS item_code, i.name AS item_name, i.unit,
+           loc.id AS location_id, loc.code AS location_code, loc.zone,
+           l.book_qty, l.counted_qty, l.counted_by, l.counted_at
+    FROM stocktake_lines l
+    JOIN items i ON i.id = l.item_id
+    JOIN locations loc ON loc.id = l.location_id
+    WHERE l.stocktake_id = #{stocktakeId}
+    ORDER BY loc.code, i.code
+  </select>
+
+  <!-- 同時に 2 つの棚卸を開始して、エリアの重複チェックをすり抜けないようにする -->
+  <update id="lockForCreate">
+    LOCK TABLE stocktakes IN SHARE ROW EXCLUSIVE MODE
+  </update>
+
+  <select id="findOverlapping" resultType="string" flushCache="true" useCache="false">
+    SELECT stocktake_no FROM stocktakes
+    WHERE status = 'IN_PROGRESS'
+    <if test="zone != null">AND (zone IS NULL OR zone = #{zone})</if>
+    ORDER BY id
+  </select>
+
+  <select id="zoneExists" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM locations WHERE zone = #{zone})
+  </select>
+
+  <select id="nextNo" resultType="string" flushCache="true" useCache="false">
+    SELECT 'ST-' || to_char(current_date, 'YYYYMMDD') || '-' || lpad(nextval('stocktake_no_seq')::text, 5, '0')
+  </select>
+
+  <insert id="insertHeader" useGeneratedKeys="true" keyProperty="out.id" keyColumn="id">
+    INSERT INTO stocktakes (stocktake_no, zone, note, created_by)
+    VALUES (#{no}, #{zone}, NULLIF(#{req.note}, ''), #{createdBy})
+  </insert>
+
+  <insert id="insertLinesFromInventory">
+    INSERT INTO stocktake_lines (stocktake_id, item_id, location_id, book_qty)
+    SELECT #{stocktakeId}, inv.item_id, inv.location_id, inv.quantity
+    FROM inventory inv
+    JOIN locations l ON l.id = inv.location_id
+    WHERE inv.quantity > 0
+    <if test="zone != null">AND l.zone = #{zone}</if>
+  </insert>
+
+  <update id="updateCount">
+    UPDATE stocktake_lines SET
+      counted_qty = #{countedQty, jdbcType=INTEGER},
+      counted_by  = CASE WHEN #{countedQty, jdbcType=INTEGER} IS NULL THEN NULL ELSE #{username} END,
+      counted_at  = CASE WHEN #{countedQty, jdbcType=INTEGER} IS NULL THEN NULL ELSE now() END
+    WHERE id = #{lineId} AND stocktake_id = #{stocktakeId}
+  </update>
+
+  <update id="updateStatus">
+    UPDATE stocktakes SET
+      status = #{status},
+      <if test="status.name() == 'COMPLETED'">completed_by = #{username}, completed_at = now(),</if>
+      updated_at = now()
+    WHERE id = #{id}
+  </update>
+</mapper>
