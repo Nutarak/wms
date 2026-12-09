@@ -1,5 +1,7 @@
 # WMS 倉庫管理システム
 
+[![CI](https://github.com/Nutarak/wms/actions/workflows/ci.yml/badge.svg)](https://github.com/Nutarak/wms/actions/workflows/ci.yml)
+
 倉庫の入荷・出荷・在庫・棚卸を管理する Web アプリケーションです（ポートフォリオ用）。
 
 ## 画面
@@ -49,6 +51,13 @@
 - **日本時間で集計**：DB 接続ごとに `SET TIME ZONE 'Asia/Tokyo'` を実行し、「今日」や伝票番号の日付が DB サーバーのタイムゾーン（UTC）に左右されないようにしている。
 - **グラフはライブラリを使わず SVG で実装**：凡例・ホバー表示に加え、色が見分けにくい人向けに「表」表示も用意。
 - **MyBatis の動的 SQL**：検索条件は XML マッパーの `<where>` / `<if>` で組み立てる。
+
+## 自動テスト（CI）
+
+GitHub Actions で、push と Pull Request のたびに次を実行しています（`.github/workflows/ci.yml`）。
+
+- バックエンド：結合テスト 45 件（Testcontainers で実際の PostgreSQL を起動し、同時実行時の在庫の整合性まで確認）
+- フロントエンド：TypeScript の型チェック・Lint（oxlint）・本番ビルド
 
 ## 起動方法
 
