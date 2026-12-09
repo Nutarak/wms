@@ -28,15 +28,12 @@ public class DemoUserInitializer implements ApplicationRunner {
 
 	@Override
 	public void run(ApplicationArguments args) {
-		create("admin", "admin123", "管理者 太郎", Role.ADMIN);
-		create("operator", "operator123", "作業者 花子", Role.OPERATOR);
-	}
-
-	private void create(String username, String rawPassword, String displayName, Role role) {
-		if (userMapper.existsByUsername(username)) {
-			return;
+		for (DemoAccount a : DemoAccount.ALL) {
+			if (userMapper.existsByUsername(a.username())) {
+				continue;
+			}
+			userMapper.insert(a.username(), passwordEncoder.encode(a.password()), a.displayName(), a.role());
+			log.info("デモユーザーを作成しました: {}", a.username());
 		}
-		userMapper.insert(username, passwordEncoder.encode(rawPassword), displayName, role);
-		log.info("デモユーザーを作成しました: {}", username);
 	}
 }

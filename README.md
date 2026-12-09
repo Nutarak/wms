@@ -39,7 +39,12 @@ cp .env.example .env   # JWT_SECRET を変更する
 docker compose up -d --build
 ```
 
-ブラウザで http://localhost:8000 を開きます。
+ブラウザで http://localhost:8000 を開きます。ログイン画面の「デモアカウントでログイン」ボタンを押すと、すぐに操作できます。
+
+次の URL を開くと自動でログインします。
+
+- 管理者：http://localhost:8000/login?demo=admin
+- 作業者：http://localhost:8000/login?demo=operator
 
 | ユーザー名 | パスワード | 権限 |
 |---|---|---|
@@ -47,6 +52,7 @@ docker compose up -d --build
 | operator | operator123 | 作業者 |
 
 デモデータ（商品 8 件・ロケーション 8 件・取引先 5 件）が自動で登録されます。
+本番環境では `DEMO_USERS_ENABLED=false`、`DEMO_DATA_LOCATION=`（空）にすると、デモユーザー・デモデータ・ワンクリックログインがすべて無効になります。
 
 ## ローカル開発
 

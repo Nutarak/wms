@@ -58,4 +58,12 @@ class AuthControllerTest {
 	void トークンなしでmeにアクセスすると401() throws Exception {
 		mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
 	}
+
+	@Test
+	void デモアカウント一覧はログインなしで取得できる() throws Exception {
+		mvc.perform(get("/api/auth/demo-accounts"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].username").value("admin"))
+				.andExpect(jsonPath("$[1].role").value("OPERATOR"));
+	}
 }
