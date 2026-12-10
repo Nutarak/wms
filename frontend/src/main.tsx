@@ -20,6 +20,7 @@ import OutboundDetailPage from './pages/outbound/OutboundDetailPage'
 import OutboundListPage from './pages/outbound/OutboundListPage'
 import StocktakeDetailPage from './pages/stocktake/StocktakeDetailPage'
 import StocktakeListPage from './pages/stocktake/StocktakeListPage'
+import Warehouse3DRoute from './pages/warehouse/Warehouse3DRoute'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -41,6 +42,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/inventory" element={<InventoryPage />} />
                 <Route path="/stocktake" element={<StocktakeListPage />} />
                 <Route path="/stocktake/:id" element={<StocktakeDetailPage />} />
+                <Route path="/warehouse-3d" element={<Warehouse3DRoute />} />
                 <Route path="/master/items" element={<ItemMasterPage />} />
                 <Route path="/master/locations" element={<LocationMasterPage />} />
                 <Route path="/master/partners" element={<PartnerMasterPage />} />

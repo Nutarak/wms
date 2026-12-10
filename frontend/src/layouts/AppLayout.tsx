@@ -4,6 +4,7 @@ import {
   CarOutlined,
   DashboardOutlined,
   DatabaseOutlined,
+  GatewayOutlined,
   InboxOutlined,
   LogoutOutlined,
   UserOutlined,
@@ -42,6 +43,7 @@ export default function AppLayout() {
     { key: '/outbound', icon: <CarOutlined />, label: '出荷管理' },
     { key: '/inventory', icon: <DatabaseOutlined />, label: '在庫照会' },
     { key: '/stocktake', icon: <AuditOutlined />, label: '棚卸' },
+    { key: '/warehouse-3d', icon: <GatewayOutlined />, label: '3D 倉庫ビュー' },
     ...(user.role === 'ADMIN'
       ? [
           {

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.wms.warehouse.WarehouseMapper">
+
+  <select id="latestTxId" resultType="long">
+    SELECT COALESCE(MAX(id), 0) FROM inventory_transactions
+  </select>
+
+  <select id="locations" resultType="com.example.wms.warehouse.WarehouseModels$Location">
+    SELECT id, code, zone FROM locations WHERE active ORDER BY zone, code
+  </select>
+
+  <select id="stock" resultType="com.example.wms.warehouse.WarehouseModels$Stock">
+    SELECT inv.location_id, i.id AS item_id, i.code AS item_code, i.name AS item_name, i.unit,
+           inv.quantity, inv.allocated_qty
+    FROM inventory inv
+    JOIN items i     ON i.id = inv.item_id
+    JOIN locations l ON l.id = inv.location_id AND l.active
+    WHERE inv.quantity > 0
+    ORDER BY inv.location_id, i.code
+  </select>
+
+  <select id="activeStocktakes" resultType="com.example.wms.warehouse.WarehouseModels$ActiveStocktake">
+    SELECT s.id, s.stocktake_no, s.zone,
+           COUNT(sl.id)::int                  AS line_count,
+           COUNT(sl.counted_qty)::int         AS counted_count
+    FROM stocktakes s
+    LEFT JOIN stocktake_lines sl ON sl.stocktake_id = s.id
+    WHERE s.status = 'IN_PROGRESS'
+    GROUP BY s.id
+    ORDER BY s.id
+  </select>
+
+  <!-- 予定日が今日以前の未入荷（遅れているものが先） -->
+  <select id="inboundWaiting" resultType="com.example.wms.warehouse.WarehouseModels$DockOrder">
+    SELECT o.id, o.order_no, p.name AS partner_name, o.scheduled_date,
+           (SELECT COALESCE(SUM(planned_qty), 0)::int FROM inbound_order_lines WHERE inbound_order_id = o.id) AS total_qty
+    FROM inbound_orders o
+    JOIN partners p ON p.id = o.supplier_id
+    WHERE o.status = 'PLANNED' AND o.scheduled_date &lt;= current_date
+    ORDER BY o.scheduled_date, o.id
+    LIMIT #{limit}
+  </select>
+
+  <select id="outboundWaiting" resultType="com.example.wms.warehouse.WarehouseModels$DockOrder">
+    SELECT o.id, o.order_no, p.name AS partner_name, o.scheduled_date,
+           (SELECT COALESCE(SUM(ordered_qty), 0)::int FROM outbound_order_lines WHERE outbound_order_id = o.id) AS total_qty
+    FROM outbound_orders o
+    JOIN partners p ON p.id = o.customer_id
+    WHERE o.status = 'ALLOCATED'
+    ORDER BY o.scheduled_date, o.id
+    LIMIT #{limit}
+  </select>
+
+  <select id="dockCounts" resultType="com.example.wms.warehouse.WarehouseModels$DockCounts">
+    SELECT
+      (SELECT COUNT(*) FROM inbound_orders  WHERE status = 'PLANNED' AND scheduled_date &lt;= current_date)::int AS inbound_waiting_count,
+      (SELECT COUNT(*) FROM outbound_orders WHERE status = 'ALLOCATED')::int                                 AS outbound_waiting_count
+  </select>
+
+  <select id="eventsSince" resultType="com.example.wms.warehouse.WarehouseModels$Event">
+    SELECT * FROM (
+      SELECT t.id, t.tx_type, t.location_id, l.code AS location_code, i.code AS item_code, i.name AS item_name,
+             t.quantity_change, t.quantity_after, t.ref_no, t.created_by, t.created_at
+      FROM inventory_transactions t
+      JOIN items i     ON i.id = t.item_id
+      JOIN locations l ON l.id = t.location_id
+      WHERE t.id &gt; #{sinceId}
+      ORDER BY t.id DESC
+      LIMIT #{limit}
+    ) e
+    ORDER BY e.id
+  </select>
+</mapper>
