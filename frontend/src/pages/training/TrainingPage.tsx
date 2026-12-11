@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom'
 import type { SceneStock } from '../../api/warehouse'
 import { inboundLesson } from '../../training/scenarios/inbound'
 import { outboundLesson } from '../../training/scenarios/outbound'
+import { stocktakeLesson } from '../../training/scenarios/stocktake'
 import { TrainingController } from '../../training/controller'
 import type { Lang, MiniTable, Term } from '../../training/types'
 import { WarehouseScene, stockAt } from '../../warehouse3d/WarehouseScene'
@@ -19,7 +20,7 @@ import '../warehouse/warehouse3d.css'
 import './training.css'
 
 const LANG_KEY = 'wms.training.lang'
-const LESSONS = [inboundLesson, outboundLesson]
+const LESSONS = [inboundLesson, outboundLesson, stocktakeLesson]
 
 function loadLang(): Lang {
   try {

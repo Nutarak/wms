@@ -120,7 +120,7 @@ export class TrainingController {
       latestTxId: base + planned.length,
       locations: this.scenario.locations.map(({ id, code, zone }) => ({ id, code, zone })),
       stock,
-      stocktakes: [],
+      stocktakes: state.stocktakes ?? [],
       inboundWaiting: state.inboundWaiting,
       inboundWaitingCount: state.inboundWaiting.length,
       outboundWaiting: state.outboundWaiting,

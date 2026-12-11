@@ -2,7 +2,7 @@
  * 入職前トレーニングの型。
  * レッスン（シナリオ）は、この型のデータとして書く。画面や 3D の部品には依存しない。
  */
-import type { DockOrder } from '../api/warehouse'
+import type { DockOrder, SceneStocktake } from '../api/warehouse'
 
 export type Lang = 'ja' | 'zh'
 
@@ -53,6 +53,8 @@ export interface SimState {
   inboundWaiting: DockOrder[]
   /** 引当済みで出荷を待つ注文（3D では出荷場の扉の外にトラックが待つ） */
   outboundWaiting: DockOrder[]
+  /** 棚卸中のエリア（3D では紫の囲いで、入出庫停止中を示す） */
+  stocktakes?: SceneStocktake[]
 }
 
 /** 3D で再生する在庫の動き 1 つ */
