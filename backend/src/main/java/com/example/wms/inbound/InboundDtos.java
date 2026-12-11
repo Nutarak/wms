@@ -19,7 +19,7 @@ public final class InboundDtos {
 			@NotNull(message = "仕入先は必須です") Long supplierId,
 			@NotNull(message = "入荷予定日は必須です") LocalDate scheduledDate,
 			@Size(max = 500, message = "備考は 500 文字以内です") String note,
-			@NotEmpty(message = "明細を 1 行以上入力してください") @Size(max = 100) List<@Valid LineRequest> lines) {
+			@NotEmpty(message = "明細を 1 行以上入力してください") @Size(max = 100, message = "明細は 100 行までです") List<@Valid LineRequest> lines) {
 	}
 
 	public record LineRequest(
@@ -28,12 +28,12 @@ public final class InboundDtos {
 	}
 
 	/** 入荷実績の登録（検品・入庫） */
-	public record ReceiveRequest(@NotEmpty List<@Valid ReceiveLine> lines) {
+	public record ReceiveRequest(@NotEmpty(message = "明細を入力してください") List<@Valid ReceiveLine> lines) {
 	}
 
 	/** receivedQty が 1 以上なら locationId は必須（サービスでチェック） */
 	public record ReceiveLine(
-			@NotNull Long lineId,
+			@NotNull(message = "明細は必須です") Long lineId,
 			@NotNull(message = "入荷数量は必須です") @Min(value = 0, message = "入荷数量は 0 以上です") Integer receivedQty,
 			Long locationId) {
 	}

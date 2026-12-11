@@ -19,7 +19,7 @@ public final class OutboundDtos {
 			@NotNull(message = "出荷先は必須です") Long customerId,
 			@NotNull(message = "出荷予定日は必須です") LocalDate scheduledDate,
 			@Size(max = 500, message = "備考は 500 文字以内です") String note,
-			@NotEmpty(message = "明細を 1 行以上入力してください") @Size(max = 100) List<@Valid LineRequest> lines) {
+			@NotEmpty(message = "明細を 1 行以上入力してください") @Size(max = 100, message = "明細は 100 行までです") List<@Valid LineRequest> lines) {
 	}
 
 	public record LineRequest(

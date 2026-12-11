@@ -9,9 +9,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** API のエラーを RFC 9457 (Problem Details) 形式で返す。 */
 @RestControllerAdvice
@@ -66,6 +72,28 @@ public class GlobalExceptionHandler {
 		ProblemDetail pd = problem(HttpStatus.BAD_REQUEST, "入力エラー", "入力内容を確認してください");
 		pd.setProperty("errors", errors);
 		return pd;
+	}
+
+	/**
+	 * リクエストの形式の誤り：JSON の構文エラー、URL やクエリの型違い（/api/items/abc、列挙型にない値、
+	 * 存在しない日付）、必須のクエリパラメーターなし、Content-Type 違い。
+	 * 何もしないと Spring 既定の形（timestamp / error / path）になるので、Problem Details にそろえる。
+	 */
+	@ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+			MissingServletRequestParameterException.class, HttpMediaTypeNotSupportedException.class })
+	ProblemDetail handleMalformedRequest(Exception e) {
+		return problem(HttpStatus.BAD_REQUEST, "入力エラー", "リクエストの形式が正しくありません");
+	}
+
+	/** 存在しない API（/api/ 配下は画面の index.html を返さないため、ここに来る） */
+	@ExceptionHandler(NoResourceFoundException.class)
+	ProblemDetail handleNoResource(NoResourceFoundException e) {
+		return problem(HttpStatus.NOT_FOUND, "データなし", "API が見つかりません");
+	}
+
+	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+	ProblemDetail handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
+		return problem(HttpStatus.METHOD_NOT_ALLOWED, "入力エラー", "この URL では、その操作はできません");
 	}
 
 	private static ProblemDetail problem(HttpStatus status, String title, String detail) {

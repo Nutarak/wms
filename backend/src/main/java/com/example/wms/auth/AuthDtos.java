@@ -11,7 +11,8 @@ public final class AuthDtos {
 	private AuthDtos() {
 	}
 
-	public record LoginRequest(@NotBlank String username, @NotBlank String password) {
+	public record LoginRequest(@NotBlank(message = "ユーザー名は必須です") String username,
+			@NotBlank(message = "パスワードは必須です") String password) {
 	}
 
 	public record LoginResponse(String token, UserInfo user) {
