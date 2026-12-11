@@ -20,6 +20,7 @@ import OutboundDetailPage from './pages/outbound/OutboundDetailPage'
 import OutboundListPage from './pages/outbound/OutboundListPage'
 import StocktakeDetailPage from './pages/stocktake/StocktakeDetailPage'
 import StocktakeListPage from './pages/stocktake/StocktakeListPage'
+import TrainingRoute from './pages/training/TrainingRoute'
 import Warehouse3DRoute from './pages/warehouse/Warehouse3DRoute'
 
 createRoot(document.getElementById('root')!).render(
@@ -31,6 +32,8 @@ createRoot(document.getElementById('root')!).render(
           <BrowserRouter>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
+              {/* 入社前の人も見られるよう、ログイン不要（データベースも使わない） */}
+              <Route path="/training" element={<TrainingRoute />} />
               <Route element={<AppLayout />}>
                 <Route index element={<DashboardPage />} />
                 <Route path="/inbound" element={<InboundListPage />} />

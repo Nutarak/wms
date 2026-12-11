@@ -7,6 +7,7 @@ import {
   GatewayOutlined,
   InboxOutlined,
   LogoutOutlined,
+  ReadOutlined,
   UserOutlined,
 } from '@ant-design/icons'
 import { Button, Layout, Menu, Space, Spin, Tag, theme, type MenuProps } from 'antd'
@@ -44,6 +45,7 @@ export default function AppLayout() {
     { key: '/inventory', icon: <DatabaseOutlined />, label: '在庫照会' },
     { key: '/stocktake', icon: <AuditOutlined />, label: '棚卸' },
     { key: '/warehouse-3d', icon: <GatewayOutlined />, label: '3D 倉庫ビュー' },
+    { key: '/training', icon: <ReadOutlined />, label: '入職前トレーニング' },
     ...(user.role === 'ADMIN'
       ? [
           {

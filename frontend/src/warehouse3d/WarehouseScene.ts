@@ -170,6 +170,13 @@ class Truck {
     return new THREE.Vector3(this.group.position.x, 1.2, this.parkedZ - TRAILER_LEN / 2 + 0.6)
   }
 
+  /** アニメーションなしで、止まっている状態にする（トレーニングの手順ジャンプ用） */
+  park() {
+    this.state = 'parked'
+    this.group.visible = true
+    this.group.position.z = this.parkedZ
+  }
+
   /** 止まっていなければ到着させる。到着までの秒数を返す */
   arrive(): number {
     if (this.state === 'parked') return 0
@@ -360,6 +367,17 @@ export class WarehouseScene {
   private selectedId: number | null = null
 
   private anims: Anim[] = []
+  /** true の間はアニメーションを止める（カメラの移動は続ける） */
+  private paused = false
+  /** カメラを滑らかに動かす途中の状態 */
+  private camTween: {
+    t: number
+    dur: number
+    fromT: THREE.Vector3
+    toT: THREE.Vector3
+    fromP: THREE.Vector3
+    toP: THREE.Vector3
+  } | null = null
   private stock = new Map<number, { qty: number; allocated: number }>()
   /** アニメーションが棚に着くまで表示に反映しない入庫数（ロケーションごと） */
   private pendingInbound = new Map<number, number>()
@@ -405,6 +423,8 @@ export class WarehouseScene {
     this.controls.maxPolarAngle = Math.PI / 2.1
     this.controls.minDistance = 4
     this.controls.maxDistance = 80
+    // 利用者が自分でカメラを動かし始めたら、自動のカメラ移動は止める
+    this.controls.addEventListener('start', () => (this.camTween = null))
 
     const outline = (color: number) => {
       const l = new THREE.LineSegments(
@@ -484,16 +504,111 @@ export class WarehouseScene {
     this.placeOutline(this.selectBox, locationId)
   }
 
-  resetView() {
-    if (!this.layout) return
+  /** 全体を見下ろす視点。扉の外のトラックまで入るように、少し手前まで含める */
+  private overviewPose(): { target: THREE.Vector3; position: THREE.Vector3 } | null {
+    if (!this.layout) return null
     const b = this.layout.bounds
-    // 扉の外のトラックまで入るように、少し手前まで含めて上から見下ろす
     const cx = (b.minX + b.maxX) / 2
     const cz = (b.minZ + b.maxZ + 2) / 2
     const span = Math.max(b.maxX - b.minX, (b.maxZ + 6 - b.minZ) * 1.2)
-    this.controls.target.set(cx, 0, cz)
-    this.camera.position.set(cx + span * 0.25, span * 1.45, cz + span * 0.85)
+    return {
+      target: new THREE.Vector3(cx, 0, cz),
+      position: new THREE.Vector3(cx + span * 0.25, span * 1.45, cz + span * 0.85),
+    }
+  }
+
+  resetView() {
+    const pose = this.overviewPose()
+    if (!pose) return
+    this.camTween = null
+    this.controls.target.copy(pose.target)
+    this.camera.position.copy(pose.position)
     this.controls.update()
+  }
+
+  // ------------------------------------------------------------ トレーニング用の操作
+
+  /** アニメーションの一時停止・再開 */
+  setPaused(paused: boolean) {
+    this.paused = paused
+  }
+
+  /** 再生中のアニメーションがあるか（フォークリフトやトラックが動いている間は true） */
+  isBusy(): boolean {
+    return this.anims.length > 0
+  }
+
+  /** カメラを滑らかに移動する */
+  flyTo(target: THREE.Vector3, position: THREE.Vector3, dur = 1.4) {
+    this.camTween = {
+      t: 0,
+      dur,
+      fromT: this.controls.target.clone(),
+      toT: target,
+      fromP: this.camera.position.clone(),
+      toP: position,
+    }
+  }
+
+  focusOverview() {
+    const pose = this.overviewPose()
+    if (pose) this.flyTo(pose.target, pose.position)
+  }
+
+  /** 入荷場または出荷場の扉の前（トラックも入る位置）へ */
+  focusDock(kind: 'receiving' | 'shipping') {
+    if (!this.layout) return
+    const dock = kind === 'receiving' ? this.layout.receiving : this.layout.shipping
+    const z = this.layout.frontWallZ
+    this.flyTo(new THREE.Vector3(dock.doorX, 0.8, z - 2), new THREE.Vector3(dock.doorX + 9, 11, z + 16))
+  }
+
+  /** 扉の外のトラックから、目的のロケーションまでの経路が収まる視点へ */
+  focusRoute(kind: 'receiving' | 'shipping', locationId: number) {
+    const layout = this.layout
+    const cell = layout?.cells.get(locationId)
+    if (!layout || !cell) return
+    const dock = kind === 'receiving' ? layout.receiving : layout.shipping
+    const truck = new THREE.Vector3(dock.doorX, 0, layout.frontWallZ + 3)
+    const place = new THREE.Vector3(cell.x, cell.y, cell.z)
+    const mid = truck.clone().add(place).multiplyScalar(0.5)
+    const span = Math.max(14, truck.distanceTo(place) * 1.15 + 6)
+    this.flyTo(
+      new THREE.Vector3(mid.x, 0.5, mid.z),
+      new THREE.Vector3(mid.x + span * 0.2, span * 0.95, mid.z + span * 0.75),
+    )
+  }
+
+  focusLocation(locationId: number) {
+    const cell = this.layout?.cells.get(locationId)
+    if (!cell) return
+    this.flyTo(
+      new THREE.Vector3(cell.x, cell.y + 0.5, cell.z),
+      new THREE.Vector3(cell.x + 4, cell.y + 6.5, cell.z + 9),
+    )
+  }
+
+  /**
+   * アニメーションなしで、指定の状態に作り直す（トレーニングで手順を戻る・飛ばすとき用）。
+   * カメラの位置は変えない。待機中のトラックは最初から止まっている。
+   */
+  reset(data: WarehouseSceneData) {
+    const hadLayout = this.layout !== null
+    const position = this.camera.position.clone()
+    const target = this.controls.target.clone()
+    this.layoutKey = ''
+    this.update(data, { animateEvents: false })
+    // update が始めたトラックの到着アニメーションは捨てて、止まった状態にする
+    this.anims = []
+    this.activeInbound = this.activeOutbound = 0
+    if (data.inboundWaitingCount > 0) this.receivingTruck?.park()
+    if (data.outboundWaitingCount > 0) this.shippingTruck?.park()
+    this.camTween = null
+    if (hadLayout) {
+      this.camera.position.copy(position)
+      this.controls.target.copy(target)
+      this.controls.update()
+    }
   }
 
   dispose() {
@@ -1140,7 +1255,16 @@ export class WarehouseScene {
     if (this.disposed) return
     this.frame = requestAnimationFrame(this.loop)
     // タブが裏にあった後などで間隔が空いても、一度に進めすぎない
-    const dt = Math.min(this.clock.getDelta(), 0.1)
+    const rawDt = Math.min(this.clock.getDelta(), 0.1)
+    const dt = this.paused ? 0 : rawDt
+    const tween = this.camTween
+    if (tween) {
+      tween.t += rawDt
+      const k = ease(Math.min(1, tween.t / tween.dur))
+      this.controls.target.lerpVectors(tween.fromT, tween.toT, k)
+      this.camera.position.lerpVectors(tween.fromP, tween.toP, k)
+      if (tween.t >= tween.dur) this.camTween = null
+    }
     // 実行中に play() で追加されたアニメーションを消さないよう、先に取り出してから進める
     const running = this.anims
     this.anims = []
